@@ -576,7 +576,7 @@ const ApplicationPage = () => {
                 <div className="ap-section-body">
                   <div className="ap-field">
                     <span className="ap-field-label">Passport Office</span>
-                    <span className="ap-field-value">{application.appointment.office || '—'}</span>
+                    <span className="ap-field-value">{application.appointment.location || application.appointment.office || '—'}</span>
                   </div>
                   <div className="ap-field">
                     <span className="ap-field-label">Date</span>

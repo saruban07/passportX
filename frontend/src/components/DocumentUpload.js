@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FiUploadCloud, FiCheck, FiX, FiFile } from 'react-icons/fi';
 import Alert from './Alert';
+import { applicationService } from '../services/api';
 
 /* ─── CSS ──────────────────────────────────────────────────────────────── */
 const css = `
@@ -204,6 +205,7 @@ const DocumentUpload = ({ applicationId, onDocumentsUpdate, disabled = false }) 
   );
   const [error,   setError]   = useState(null);
   const [success, setSuccess] = useState(null);
+  const [uploading, setUploading] = useState(null);
 
   const uploadedCount  = Object.values(documents).filter(Boolean).length;
   const totalCount     = DOC_TYPES.length;
@@ -212,24 +214,32 @@ const DocumentUpload = ({ applicationId, onDocumentsUpdate, disabled = false }) 
   const allReqUploaded = reqDone === requiredCount;
   const pct            = Math.round((uploadedCount / totalCount) * 100);
 
-  const handleFile = (key, file) => {
+  const handleFile = async (key, file) => {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) { setError('File size must be under 5 MB.'); return; }
     const valid = ['application/pdf', 'image/jpeg', 'image/png'];
     if (!valid.includes(file.type)) { setError('Only PDF, JPEG, and PNG files are allowed.'); return; }
 
     setError(null);
-    const doc = {
-      name: file.name,
-      size: (file.size / 1024).toFixed(1) + ' KB',
-      type: file.type, file,
-      uploadedAt: new Date().toLocaleTimeString(),
-    };
-    const updated = { ...documents, [key]: doc };
-    setDocuments(updated);
-    setSuccess(`"${file.name}" added successfully.`);
-    setTimeout(() => setSuccess(null), 3500);
-    if (onDocumentsUpdate) onDocumentsUpdate(updated);
+    setUploading(key);
+    try {
+      await applicationService.uploadDocument(applicationId, file, key);
+      const doc = {
+        name: file.name,
+        size: (file.size / 1024).toFixed(1) + ' KB',
+        type: file.type,
+        uploadedAt: new Date().toLocaleTimeString(),
+      };
+      const updated = { ...documents, [key]: doc };
+      setDocuments(updated);
+      setSuccess(`"${file.name}" uploaded successfully.`);
+      setTimeout(() => setSuccess(null), 3500);
+      if (onDocumentsUpdate) onDocumentsUpdate(updated);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to upload document.');
+    } finally {
+      setUploading(null);
+    }
   };
 
   const handleRemove = (key) => {
@@ -302,11 +312,11 @@ const DocumentUpload = ({ applicationId, onDocumentsUpdate, disabled = false }) 
                       <input
                         type="file"
                         accept=".pdf,.jpg,.jpeg,.png"
-                        disabled={disabled}
+                        disabled={disabled || uploading === dt.key}
                         onChange={e => handleFile(dt.key, e.target.files[0])}
                       />
                       <div className="du-zone-icon"><FiUploadCloud size={26} /></div>
-                      <div className="du-zone-title">Click to upload or drag & drop</div>
+                      <div className="du-zone-title">{uploading === dt.key ? 'Uploading...' : 'Click to upload or drag & drop'}</div>
                       <div className="du-zone-hint">PDF, JPG or PNG · max 5 MB</div>
                     </div>
                   )}

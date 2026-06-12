@@ -1,6 +1,10 @@
+const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
 const Application = require('../models/Application');
 const { generateBookingId } = require('../utils/helpers');
+const devDataStore = require('../utils/devDataStore');
+
+const isDatabaseConnected = () => mongoose.connection.readyState === 1;
 
 // Get available time slots
 exports.getAvailableSlots = async (req, res, next) => {
@@ -9,6 +13,10 @@ exports.getAvailableSlots = async (req, res, next) => {
     
     if (!date) {
       return res.status(400).json({ message: 'Date is required' });
+    }
+
+    if (!isDatabaseConnected()) {
+      return res.json(devDataStore.getAvailableSlots(date));
     }
     
     // Sample time slots
@@ -45,6 +53,22 @@ exports.bookAppointment = async (req, res, next) => {
     // Validate input
     if (!date || !time || !location) {
       return res.status(400).json({ message: 'Date, time, and location are required' });
+    }
+
+    if (!isDatabaseConnected()) {
+      const booking = devDataStore.bookAppointment(applicationId, req.userId, { date, time, location });
+      if (booking.error === 'Application not found') {
+        return res.status(404).json({ message: booking.error });
+      }
+      if (booking.error) {
+        return res.status(400).json({ message: booking.error });
+      }
+
+      return res.status(201).json({
+        message: 'Appointment booked successfully',
+        appointment: booking.appointment,
+        bookingId: booking.bookingId
+      });
     }
     
     // Check application exists
@@ -104,6 +128,15 @@ exports.bookAppointment = async (req, res, next) => {
 // Get user appointments
 exports.getUserAppointments = async (req, res, next) => {
   try {
+    if (!isDatabaseConnected()) {
+      const appointments = devDataStore.getUserAppointments(req.userId);
+
+      return res.json({
+        total: appointments.length,
+        appointments
+      });
+    }
+
     const appointments = await Appointment.find({ userId: req.userId })
       .populate('applicationId', 'applicationId status');
     
@@ -120,6 +153,18 @@ exports.getUserAppointments = async (req, res, next) => {
 exports.cancelAppointment = async (req, res, next) => {
   try {
     const { appointmentId } = req.params;
+
+    if (!isDatabaseConnected()) {
+      const appointment = devDataStore.cancelAppointment(appointmentId, req.userId);
+      if (!appointment) {
+        return res.status(404).json({ message: 'Appointment not found' });
+      }
+
+      return res.json({
+        message: 'Appointment cancelled',
+        appointment
+      });
+    }
     
     const appointment = await Appointment.findOne({
       _id: appointmentId,

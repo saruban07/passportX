@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { FiCalendar, FiClock, FiMapPin, FiCheck, FiAlertCircle, FiPrinter } from 'react-icons/fi';
+import { appointmentService } from '../services/api';
 
 /* ─── CSS ──────────────────────────────────────────────────────────────── */
 const css = `
@@ -264,11 +265,23 @@ const AppointmentBooking = ({ applicationId, onBookingComplete, disabled = false
     if (!office || !date || !time) { setError('Please complete all three selections.'); return; }
     setLoading(true); setError(null);
     try {
-      const data = { bookingId: `APT-${Date.now()}`, date, time, office, bookedAt: new Date().toLocaleString() };
+      const response = await appointmentService.bookAppointment(applicationId, {
+        date,
+        time,
+        location: officeData.name
+      });
+      const data = {
+        bookingId: response.data.bookingId,
+        date,
+        time,
+        office,
+        location: officeData.name,
+        bookedAt: new Date().toLocaleString()
+      };
       setBooking(data);
       if (onBookingComplete) onBookingComplete(data);
     } catch (err) {
-      setError(err.message || 'Failed to book appointment.');
+      setError(err.response?.data?.message || err.message || 'Failed to book appointment.');
     } finally {
       setLoading(false);
     }

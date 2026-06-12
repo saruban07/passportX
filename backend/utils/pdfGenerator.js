@@ -7,7 +7,9 @@ const generateApplicationPDF = (application, user) => {
     try {
       let safeId = application.applicationId.trim().replace(/[-_]+$/g, '');
       const fileName = `application-${safeId}.pdf`;
-      const filePath = path.join(__dirname, '../uploads', fileName);
+      const uploadsDir = path.join(__dirname, '../uploads');
+      fs.mkdirSync(uploadsDir, { recursive: true });
+      const filePath = path.join(uploadsDir, fileName);
       
       const doc = new PDFDocument();
       const stream = fs.createWriteStream(filePath);
